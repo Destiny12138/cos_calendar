@@ -41,6 +41,20 @@ def is_real_png(response):
     return True
 
 
+def get_image_url():
+    api_url = "http://api.moyujidi.com/api/moyurili"
+    response = requests.get(url=api_url, headers=header, timeout=20)
+    if response.status_code != 200:
+        raise RuntimeError(f"摸鱼日历接口请求失败: HTTP {response.status_code}")
+    payload = response.json()
+    if payload.get("code") != 0:
+        raise RuntimeError(f"摸鱼日历接口返回异常: {payload.get('message')}")
+    image_url = (payload.get("data") or {}).get("url")
+    if not image_url:
+        raise RuntimeError("摸鱼日历接口未返回图片地址")
+    return image_url
+
+
 def upload_image(key, image_data):
     token = q.upload_token(bucket_name, key, upload_token_expires)
     ret, info = put_data(token, key, image_data)
@@ -83,8 +97,8 @@ def copy_latest_image(target_key):
 key = f"{image_prefix}{date_code}{image_extension}"
 
 try:
-    req = requests.get(url="https://api.yviii.com/moyu/moyu.php", headers=header, timeout=20)
-except requests.RequestException as exc:
+    req = requests.get(url=get_image_url(), headers=header, timeout=20)
+except (requests.RequestException, RuntimeError, ValueError) as exc:
     print(f"摸鱼日历下载异常: {exc}")
     copy_latest_image(key)
 else:
